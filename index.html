@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyHabib — Manajemen Apartemen</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#14B8A6" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314B8A6'/%3E%3Cpath d='M32 12L12 28v24h14V38h12v14h14V28L32 12z' fill='%23fff'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { background: #F3F6F8; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="text-slate-800">
+
+  <!-- LAYAR LOGIN PASSWORD -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-lg border border-slate-200 p-7">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-12 h-12 rounded-xl bg-teal-500 flex items-center justify-center shadow">
+          <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3L3 10v11h6v-7h6v7h6V10L12 3z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">MyHabib</h1>
+          <p class="text-xs text-slate-500">Manajemen Sewa Apartemen Multi-Admin</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Admin</label>
+          <input id="adminNameInput" type="text" required placeholder="Contoh: Admin Habib"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+          <input id="passwordInput" type="password" required placeholder="Masukkan password admin"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <p id="loginError" class="text-xs text-rose-600 hidden">Password salah. Coba lagi.</p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition">
+          Masuk ke Dashboard
+        </button>
+      </form>
+      <p class="text-[11px] text-slate-400 mt-4 text-center">Password default: <code class="bg-slate-100 px-1.5 py-0.5 rounded">admin123</code> (ubah di Pengaturan)</p>
+    </div>
+  </div>
+
+  <!-- APLIKASI UTAMA -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col md:flex-row">
+    <!-- SIDEBAR -->
+    <aside class="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-slate-200 p-4 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center gap-3 px-2 py-2 mb-4">
+          <div class="w-10 h-10 rounded-xl bg-teal-500 flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 3L3 10v11h6v-7h6v7h6V10L12 3z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="font-bold text-slate-900 leading-tight">MyHabib</div>
+            <div class="text-[11px] text-teal-600 font-medium">PWA Multi-Admin</div>
+          </div>
+        </div>
+
+        <nav class="space-y-1 text-sm" id="navMenu">
+          <button data-tab="dashboard" class="nav-btn w-full text-left px-3 py-2.5 rounded-xl bg-teal-50 text-teal-700 font-semibold">Dashboard</button>
+          <button data-tab="units" class="nav-btn w-full text-left px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100">Kelola Unit</button>
+          <button data-tab="payments" class="nav-btn w-full text-left px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100">Riwayat Bayar</button>
+          <button data-tab="settings" class="nav-btn w-full text-left px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100">Pengaturan & Cloud</button>
+        </nav>
+      </div>
+
+      <div class="pt-4 mt-4 border-t border-slate-100 space-y-2">
+        <div class="px-2 text-xs">
+          <div class="text-slate-400">Masuk sebagai</div>
+          <div id="activeAdminLabel" class="font-semibold text-slate-800 truncate">-</div>
+        </div>
+        <button id="logoutBtn" class="w-full py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+          Keluar / Kunci
+        </button>
+      </div>
+    </aside>
+
+    <!-- KONTEN -->
+    <main class="flex-1 p-4 md:p-6 space-y-6">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="pageTitle" class="text-xl font-bold text-slate-900">Dashboard</h2>
+          <p id="syncStatusText" class="text-xs text-slate-500">Mode lokal aktif • Hubungkan Google Sheets untuk sinkronisasi multi-admin</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="syncBtn" class="px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-xs font-semibold hover:bg-slate-50">Sinkron Online</button>
+          <button id="openAddUnitBtn" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">+ Tambah Unit</button>
+        </div>
+      </header>
+
+      <!-- KPI -->
+      <section id="tab-dashboard" class="space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200">
+            <div class="text-xs text-slate-500">Total Pemasukan Terbayar</div>
+            <div id="kpiPaid" class="text-2xl font-bold text-slate-900 mt-1">Rp 0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 border border-slate-200">
+            <div class="text-xs text-slate-500">Unit Lunas / Total Unit</div>
+            <div id="kpiUnits" class="text-2xl font-bold text-teal-600 mt-1">0 / 0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 border border-slate-200">
+            <div class="text-xs text-slate-500">Sisa Tagihan Belum Bayar</div>
+            <div id="kpiUnpaid" class="text-2xl font-bold text-amber-600 mt-1">Rp 0</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-sm">Daftar Unit & Tagihan</h3>
+              <input id="searchInput" type="text" placeholder="Cari unit / penghuni..." class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500">
+                  <tr>
+                    <th class="p-3">Unit</th>
+                    <th class="p-3">Penghuni</th>
+                    <th class="p-3">Total</th>
+                    <th class="p-3">Status</th>
+                    <th class="p-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="unitTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
+            <h3 class="font-bold text-sm">Ringkasan Metode Bayar</h3>
+            <canvas id="methodChart" height="200"></canvas>
+            <div id="selectedDetail" class="p-3.5 rounded-xl bg-slate-50 text-xs space-y-2">
+              <div class="text-slate-400">Klik baris unit untuk melihat detail tagihan, QRIS, atau VA.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- KELOLA UNIT (TABEL PENUH + HAPUS) -->
+      <section id="tab-units" class="hidden bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm">Manajemen Unit (Tambah, Edit, Hapus)</h3>
+          <span id="unitCountBadge" class="text-xs text-slate-500">0 unit</span>
+        </div>
+        <div id="unitsManageList" class="divide-y divide-slate-100 text-xs"></div>
+      </section>
+
+      <!-- RIWAYAT BAYAR -->
+      <section id="tab-payments" class="hidden bg-white rounded-2xl border border-slate-200 p-4">
+        <h3 class="font-bold text-sm mb-3">Riwayat Pembayaran (QRIS / VA / Manual)</h3>
+        <div id="paymentHistoryList" class="space-y-2 text-xs"></div>
+      </section>
+
+      <!-- PENGATURAN & CLOUD -->
+      <section id="tab-settings" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+          <h3 class="font-bold text-sm">Sinkronisasi Online (Google Sheets Web App)</h3>
+          <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <div class="flex gap-2">
+            <button id="saveGasBtn" class="px-3.5 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold">Simpan URL</button>
+            <button id="pullGasBtn" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold">Tarik Data Cloud</button>
+          </div>
+          <p class="text-[11px] text-slate-500">Gunakan skrip Apps Script di bawah agar semua admin melihat data yang sama.</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+          <h3 class="font-bold text-sm">Ganti Password Admin</h3>
+          <input id="newPasswordInput" type="password" placeholder="Password baru minimal 6 karakter"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <button id="savePassBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white text-xs font-semibold">Update Password</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT UNIT -->
+  <div id="unitModal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl w-full max-w-md p-6 space-y-3">
+      <h3 id="unitModalTitle" class="font-bold text-base">Tambah Unit</h3>
+      <input type="hidden" id="editUnitId" />
+      <input id="uCode" placeholder="Kode Unit (misal: A-101)" class="w-full px-3 py-2 rounded-xl border text-sm" />
+      <input id="uTenant" placeholder="Nama Penghuni" class="w-full px-3 py-2 rounded-xl border text-sm" />
+      <input id="uPhone" placeholder="No. WA (628xxxx)" class="w-full px-3 py-2 rounded-xl border text-sm" />
+      <div class="grid grid-cols-2 gap-2">
+        <input id="uRent" type="number" placeholder="Sewa (Rp)" class="px-3 py-2 rounded-xl border text-sm" />
+        <input id="uUtility" type="number" placeholder="IPL+Listrik+Air (Rp)" class="px-3 py-2 rounded-xl border text-sm" />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="uVa" placeholder="No. Virtual Account" class="px-3 py-2 rounded-xl border text-sm" />
+        <input id="uQris" placeholder="Label / Ref QRIS" class="px-3 py-2 rounded-xl border text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="closeUnitModal" class="px-4 py-2 rounded-xl border text-xs font-semibold">Batal</button>
+        <button id="saveUnitBtn" class="px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CATAT BAYAR (QRIS / VA) -->
+  <div id="payModal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-6 space-y-3">
+      <h3 class="font-bold text-base">Catat Pembayaran</h3>
+      <input type="hidden" id="payUnitId" />
+      <label class="block text-xs font-semibold text-slate-600">Metode Pembayaran</label>
+      <select id="payMethod" class="w-full px-3 py-2 rounded-xl border text-sm">
+        <option value="QRIS">QRIS</option>
+        <option value="Virtual Account (VA)">Virtual Account (VA)</option>
+        <option value="Transfer Manual">Transfer Manual</option>
+      </select>
+      <input id="payRef" placeholder="Kode VA / ID Transaksi QRIS" class="w-full px-3 py-2 rounded-xl border text-sm" />
+      <input id="payAmount" type="number" placeholder="Nominal (Rp)" class="w-full px-3 py-2 rounded-xl border text-sm" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="closePayModal" class="px-4 py-2 rounded-xl border text-xs font-semibold">Batal</button>
+        <button id="confirmPayBtn" class="px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold">Konfirmasi Lunas</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'myhabib_state_v1';
+    const PASS_HASH_KEY = 'myhabib_pass_hash_v1';
+
+    async function sha256(text) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    const defaultState = {
+      gasUrl: '',
+      selectedId: null,
+      units: [
+        { id: 'u1', code: 'A-101', tenant: 'Budi Santoso', phone: '6281234567890', rent: 1800000, utility: 450000, va: '880810101', qris: 'QRIS-A101', paid: true, method: 'QRIS' },
+        { id: 'u2', code: 'A-102', tenant: 'Siti Maharani', phone: '6281398765432', rent: 1500000, utility: 380000, va: '880810102', qris: 'QRIS-A102', paid: false, method: 'Virtual Account (VA)' }
+      ],
+      payments: []
+    };
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || structuredClone(defaultState);
+    let chart;
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function fmtRp(n) {
+      return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    }
+
+    async function ensureDefaultPass() {
+      if (!localStorage.getItem(PASS_HASH_KEY)) {
+        localStorage.setItem(PASS_HASH_KEY, await sha256('admin123'));
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await ensureDefaultPass();
+      const inputHash = await sha256(document.getElementById('passwordInput').value);
+      if (inputHash !== localStorage.getItem(PASS_HASH_KEY)) {
+        document.getElementById('loginError').classList.remove('hidden');
+        return;
+      }
+      const adminName = document.getElementById('adminNameInput').value.trim() || 'Admin';
+      sessionStorage.setItem('myhabib_admin', adminName);
+      document.getElementById('activeAdminLabel').textContent = adminName;
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      renderAll();
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      sessionStorage.removeItem('myhabib_admin');
+      location.reload();
+    });
+
+    // Navigasi tab
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach(b => b.className = 'nav-btn w-full text-left px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100');
+        btn.className = 'nav-btn w-full text-left px-3 py-2.5 rounded-xl bg-teal-50 text-teal-700 font-semibold';
+        const tab = btn.dataset.tab;
+        ['dashboard', 'units', 'payments', 'settings'].forEach(t => {
+          document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        });
+        document.getElementById('pageTitle').textContent = btn.textContent;
+      });
+    });
+
+    function renderAll() {
+      saveLocal();
+      document.getElementById('gasUrlInput').value = state.gasUrl || '';
+      const q = (document.getElementById('searchInput').value || '').toLowerCase();
+      const filtered = state.units.filter(u => u.code.toLowerCase().includes(q) || u.tenant.toLowerCase().includes(q));
+
+      let paidSum = 0, unpaidSum = 0, paidCount = 0;
+      state.units.forEach(u => {
+        const total = Number(u.rent) + Number(u.utility);
+        if (u.paid) { paidSum += total; paidCount++; } else { unpaidSum += total; }
+      });
+
+      document.getElementById('kpiPaid').textContent = fmtRp(paidSum);
+      document.getElementById('kpiUnpaid').textContent = fmtRp(unpaidSum);
+      document.getElementById('kpiUnits').textContent = `${paidCount} / ${state.units.length}`;
+      document.getElementById('unitCountBadge').textContent = `${state.units.length} unit`;
+
+      const tbody = document.getElementById('unitTableBody');
+      tbody.innerHTML = filtered.map(u => {
+        const total = Number(u.rent) + Number(u.utility);
+        return `
+          <tr class="hover:bg-slate-50 cursor-pointer" onclick="selectUnit('${u.id}')">
+            <td class="p-3 font-semibold">${u.code}</td>
+            <td class="p-3">${u.tenant}</td>
+            <td class="p-3">${fmtRp(total)}</td>
+            <td class="p-3">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${u.paid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                ${u.paid ? 'Lunas' : 'Belum Bayar'}
+              </span>
+            </td>
+            <td class="p-3 text-right space-x-1" onclick="event.stopPropagation()">
+              <button onclick="openPay('${u.id}')" class="px-2.5 py-1 rounded-lg bg-teal-600 text-white text-[11px] font-semibold">Bayar</button>
+              <button onclick="openEdit('${u.id}')" class="px-2 py-1 rounded-lg border text-[11px]">Edit</button>
+            </td>
+          </tr>`;
+      }).join('') || `<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data unit.</td></tr>`;
+
+      document.getElementById('unitsManageList').innerHTML = state.units.map(u => `
+        <div class="py-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-semibold">${u.code} — ${u.tenant}</div>
+            <div class="text-slate-500">Sewa ${fmtRp(u.rent)} + Utilitas ${fmtRp(u.utility)} • VA: ${u.va || '-'}</div>
+          </div>
+          <div class="space-x-2">
+            <button onclick="openEdit('${u.id}')" class="px-3 py-1.5 rounded-lg border font-semibold">Edit</button>
+            <button onclick="deleteUnit('${u.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-semibold">Hapus</button>
+          </div>
+        </div>`).join('') || `<p class="text-slate-400 py-4">Kosong. Klik + Tambah Unit.</p>`;
+
+      document.getElementById('paymentHistoryList').innerHTML = state.payments.slice().reverse().map(p => `
+        <div class="p-3 rounded-xl border border-slate-100 flex justify-between">
+          <div>
+            <div class="font-semibold">${p.code} • ${p.method}</div>
+            <div class="text-slate-400">Ref: ${p.ref || '-'} • Admin: ${p.admin}</div>
+          </div>
+          <div class="font-bold text-teal-700">${fmtRp(p.amount)}</div>
+        </div>`).join('') || `<p class="text-slate-400">Belum ada pembayaran tercatat.</p>`;
+
+      renderChart();
+      if (state.selectedId) selectUnit(state.selectedId);
+    }
+
+    function renderChart() {
+      const counts = { QRIS: 0, 'Virtual Account (VA)': 0, 'Transfer Manual': 0 };
+      state.payments.forEach(p => { counts[p.method] = (counts[p.method] || 0) + 1; });
+      const ctx = document.getElementById('methodChart');
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(counts),
+          datasets: [{ data: Object.values(counts), backgroundColor: ['#14B8A6', '#0F766E', '#94A3B8'] }]
+        }
+      });
+    }
+
+    window.selectUnit = (id) => {
+      state.selectedId = id;
+      const u = state.units.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById('selectedDetail').innerHTML = `
+        <div class="font-bold text-slate-900">${u.code} — ${u.tenant}</div>
+        <div>Total Tagihan: <b>${fmtRp(Number(u.rent) + Number(u.utility))}</b></div>
+        <div>Virtual Account: <b>${u.va || '-'}</b></div>
+        <div>QRIS Ref: <b>${u.qris || '-'}</b></div>
+        <button onclick="openPay('${u.id}')" class="mt-2 w-full py-2 rounded-lg bg-teal-600 text-white font-semibold">Catat QRIS / VA</button>
+      `;
+    };
+
+    document.getElementById('openAddUnitBtn').addEventListener('click', () => {
+      document.getElementById('unitModalTitle').textContent = 'Tambah Unit Baru';
+      document.getElementById('editUnitId').value = '';
+      ['uCode', 'uTenant', 'uPhone', 'uRent', 'uUtility', 'uVa', 'uQris'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('unitModal').classList.remove('hidden');
+    });
+
+    window.openEdit = (id) => {
+      const u = state.units.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById('unitModalTitle').textContent = 'Edit Unit';
+      document.getElementById('editUnitId').value = u.id;
+      document.getElementById('uCode').value = u.code;
+      document.getElementById('uTenant').value = u.tenant;
+      document.getElementById('uPhone').value = u.phone || '';
+      document.getElementById('uRent').value = u.rent;
+      document.getElementById('uUtility').value = u.utility;
+      document.getElementById('uVa').value = u.va || '';
+      document.getElementById('uQris').value = u.qris || '';
+      document.getElementById('unitModal').classList.remove('hidden');
+    };
+
+    window.deleteUnit = (id) => {
+      if (!confirm('Hapus unit ini secara permanen?')) return;
+      state.units = state.units.filter(x => x.id !== id);
+      if (state.selectedId === id) state.selectedId = null;
+      renderAll();
+      pushCloud();
+    };
+
+    document.getElementById('closeUnitModal').addEventListener('click', () => document.getElementById('unitModal').classList.add('hidden'));
+
+    document.getElementById('saveUnitBtn').addEventListener('click', () => {
+      const id = document.getElementById('editUnitId').value || ('u_' + Date.now());
+      const payload = {
+        id,
+        code: document.getElementById('uCode').value.trim() || 'UNIT',
+        tenant: document.getElementById('uTenant').value.trim() || 'Kosong',
+        phone: document.getElementById('uPhone').value.trim(),
+        rent: Number(document.getElementById('uRent').value || 0),
+        utility: Number(document.getElementById('uUtility').value || 0),
+        va: document.getElementById('uVa').value.trim(),
+        qris: document.getElementById('uQris').value.trim(),
+        paid: false,
+        method: 'QRIS'
+      };
+      const idx = state.units.findIndex(x => x.id === id);
+      if (idx >= 0) { payload.paid = state.units[idx].paid; state.units[idx] = payload; }
+      else state.units.push(payload);
+      document.getElementById('unitModal').classList.add('hidden');
+      renderAll();
+      pushCloud();
+    });
+
+    window.openPay = (id) => {
+      const u = state.units.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById('payUnitId').value = id;
+      document.getElementById('payAmount').value = Number(u.rent) + Number(u.utility);
+      document.getElementById('payRef').value = u.va || u.qris || '';
+      document.getElementById('payModal').classList.remove('hidden');
+    };
+
+    document.getElementById('closePayModal').addEventListener('click', () => document.getElementById('payModal').classList.add('hidden'));
+
+    document.getElementById('confirmPayBtn').addEventListener('click', () => {
+      const id = document.getElementById('payUnitId').value;
+      const u = state.units.find(x => x.id === id);
+      if (!u) return;
+      const method = document.getElementById('payMethod').value;
+      const ref = document.getElementById('payRef').value.trim();
+      const amount = Number(document.getElementById('payAmount').value || 0);
+      u.paid = true;
+      u.method = method;
+      state.payments.push({
+        id: 'p_' + Date.now(),
+        code: u.code,
+        method,
+        ref,
+        amount,
+        admin: sessionStorage.getItem('myhabib_admin') || 'Admin',
+        at: new Date().toISOString()
+      });
+      document.getElementById('payModal').classList.add('hidden');
+      renderAll();
+      pushCloud();
+    });
+
+    document.getElementById('saveGasBtn').addEventListener('click', () => {
+      state.gasUrl = document.getElementById('gasUrlInput').value.trim();
+      saveLocal();
+      alert('URL Google Sheets disimpan.');
+    });
+
+    async function pushCloud() {
+      if (!state.gasUrl) return;
+      try {
+        await fetch(state.gasUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          body: JSON.stringify({ units: state.units, payments: state.payments })
+        });
+        document.getElementById('syncStatusText').textContent = 'Tersinkron ke Google Sheets • ' + new Date().toLocaleTimeString('id-ID');
+      } catch (_) {}
+    }
+
+    async function pullCloud() {
+      if (!state.gasUrl) return alert('Isi URL Google Apps Script dulu.');
+      const res = await fetch(state.gasUrl);
+      const data = await res.json();
+      if (Array.isArray(data.units)) state.units = data.units;
+      if (Array.isArray(data.payments)) state.payments = data.payments;
+      renderAll();
+      document.getElementById('syncStatusText').textContent = 'Data cloud ditarik • ' + new Date().toLocaleTimeString('id-ID');
+    }
+
+    document.getElementById('syncBtn').addEventListener('click', async () => { await pushCloud(); await pullCloud(); });
+    document.getElementById('pullGasBtn').addEventListener('click', pullCloud);
+
+    document.getElementById('savePassBtn').addEventListener('click', async () => {
+      const p = document.getElementById('newPasswordInput').value;
+      if (p.length < 6) return alert('Minimal 6 karakter.');
+      localStorage.setItem(PASS_HASH_KEY, await sha256(p));
+      document.getElementById('newPasswordInput').value = '';
+      alert('Password admin diperbarui.');
+    });
+
+    document.getElementById('searchInput').addEventListener('input', renderAll);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+    ensureDefaultPass();
+  </script>
+</body>
+</html>
